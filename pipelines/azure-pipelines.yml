@@ -1,0 +1,81 @@
+trigger:
+- main
+
+pool: Default
+
+variables:
+  imageName: 'devsecops-app'
+  acrName: 'mydevsecopsacr'
+  imageRepository: 'sample-app'
+  tag: '$(Build.BuildId)'
+
+stages:
+- stage: BuildAndScan
+  displayName: 'Build and Security Scan'
+  jobs:
+  - job: BuildContainer
+    displayName: 'Build Container and Run Security Scans'
+    steps:
+    - checkout: self
+      fetchDepth: 0
+
+    - script: |
+        echo "Creating sample Dockerfile..."
+        cat > Dockerfile << 'EOF'
+        FROM nginx:alpine
+        COPY . /usr/share/nginx/html
+        EXPOSE 80
+        CMD ["nginx", "-g", "daemon off;"]
+        EOF
+      displayName: 'Create Sample Dockerfile'
+
+    - task: AzureCLI@2
+      inputs:
+        azureSubscription: 'azure-rm-connection'
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          echo "Logging in to ACR..."
+          az acr login --name $(acrName)
+      displayName: 'Login to ACR'
+
+    - script: |
+        echo "Building Docker image..."
+        docker build -t $(imageName):$(tag) .
+        echo "Image built successfully: $(imageName):$(tag)"
+      displayName: 'Build Docker Image'
+
+    - script: |
+        echo "Installing Trivy..."
+        sudo apt-get update
+        sudo apt-get install wget apt-transport-https gnupg lsb-release -y
+        wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | sudo apt-key add -
+        echo "deb https://aquasecurity.github.io/trivy-repo/deb $(lsb_release -sc) main" | sudo tee -a /etc/apt/sources.list.d/trivy.list
+        sudo apt-get update
+        sudo apt-get install trivy -y
+        
+        echo "Running Trivy scan..."
+        trivy image --format table $(imageName):$(tag)
+      displayName: 'Install and Run Trivy Security Scan'
+
+    - script: |
+        echo "Installing GitLeaks..."
+        curl -sSL https://github.com/gitleaks/gitleaks/releases/latest/download/gitleaks_8.18.4_linux_x64.tar.gz -o gitleaks.tar.gz
+        tar -xzf gitleaks.tar.gz
+        chmod +x gitleaks
+        
+        echo "Running GitLeaks scan..."
+        ./gitleaks detect --source . --verbose || echo "GitLeaks scan completed"
+      displayName: 'Install and Run GitLeaks Secret Scan'
+
+    - script: |
+        echo "Tagging image for ACR..."
+        docker tag $(imageName):$(tag) $(acrName).azurecr.io/$(imageRepository):$(tag)
+        docker tag $(imageName):$(tag) $(acrName).azurecr.io/$(imageRepository):latest
+        
+        echo "Pushing to ACR..."
+        docker push $(acrName).azurecr.io/$(imageRepository):$(tag)
+        docker push $(acrName).azurecr.io/$(imageRepository):latest
+        
+        echo "Successfully pushed images to ACR"
+      displayName: 'Tag and Push to ACR'

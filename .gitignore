@@ -1,0 +1,28 @@
+# Eclipse workspace
+.metadata/
+.recommenders/
+.settings/
+.project
+.classpath
+
+# Maven dependencies
+.m2/
+target/
+*.jar
+*.war
+
+# Build artifacts
+build/
+dist/
+node_modules/
+
+# Large files
+*.zip
+*.tar.gz
+*.exe
+*.msi
+
+# Terraform state
+*.tfstate
+*.tfstate.backup
+.terraform/
