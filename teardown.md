@@ -1,349 +1,468 @@
-# Teardown Guide - DevSecOps Pipeline Project
+# Resource Teardown Guide - Azure DevSecOps Pipeline
 
-## 🚨 Important Notice
+## Purpose
 
-This guide will completely remove all Azure resources and configurations created during the DevSecOps pipeline project. **This action is irreversible** and will result in:
-- Loss of all stored data
-- Deletion of container images
-- Removal of pipeline history
-- Termination of running services
+This guide provides a structured approach to removing resources associated with the Azure DevSecOps Pipeline personal lab.
 
-**Ensure you have backed up any important data before proceeding.**
+The objectives are to:
 
-## 💰 Cost Optimization Priority Order
+- Prevent unnecessary cloud resource charges.
+- Remove infrastructure that is no longer required.
+- Revoke unused credentials and permissions.
+- Preserve project documentation and reusable configurations.
+- Verify that project-related resources have been removed.
 
-Tear down resources in this order to minimize ongoing costs:
+## Important Precautions
 
-1. **Azure Kubernetes Service (AKS)** - Highest cost impact
-2. **Azure Container Registry** - Storage and compute costs
-3. **Virtual Machines/Compute** - Running compute costs
-4. **Storage Accounts** - Data storage costs
-5. **Networking Resources** - Minimal ongoing costs
+Resource deletion may be irreversible.
 
----
+Before beginning:
 
-## 🗂️ Phase 1: Azure DevOps Cleanup
+- Confirm the active Azure subscription.
+- Identify resources associated with this project.
+- Confirm that resources are not shared with other applications or environments.
+- Back up any required data and configuration.
+- Preserve Terraform state until infrastructure deletion has been verified.
+- Review the impact of each destructive command before execution.
 
-### Stop Running Pipelines
+The commands in this guide are reference procedures. Environment-specific values must be supplied before execution.
+
+## Phase 1: Azure Environment Verification
+
+### Verify the Active Subscription
+
 ```bash
-# Navigate to Azure DevOps
-# https://dev.azure.com/komodt/Azure-DevSecOps-Pipeline
-
-# Cancel any running pipeline builds
-# Pipelines → Azure-DevSecOps-Pipeline → Cancel running builds
+az account show --output table
 ```
 
-### Remove Service Connections
-1. **Go to Project Settings** → **Service connections**
-2. **Delete each service connection**:
-   - `azure-rm-connection`
-   - `acr-service-connection` 
-   - `AKS Connection - mydevsecops`
-   - Any draft connections
+List available subscriptions:
 
-### Self-Hosted Agent Cleanup
 ```bash
-# Stop the running agent
-# In your agent terminal window, press Ctrl+C
-
-# Navigate to agent directory
-cd /mnt/c/azagent
-
-# Remove agent configuration
-./config.cmd remove
-
-# Optional: Remove agent directory
-# rm -rf /mnt/c/azagent
+az account list --output table
 ```
 
-### Azure DevOps Project (Optional)
+If necessary, select the appropriate subscription:
+
 ```bash
-# If you want to delete the entire project:
-# Go to Project Settings → Overview → Delete Project
-# Type project name to confirm deletion
+az account set --subscription "<subscription-id>"
 ```
 
----
+### Identify Project Resources
 
-## ☁️ Phase 2: Azure Resource Cleanup
-
-### Method 1: Terraform Destroy (Recommended)
 ```bash
-# Navigate to infrastructure directory
-cd /mnt/c/Users/k_omo/Documents/GitHub_New/Azure-DevSecOps-Pipeline/infrastructure
+az group list --output table
+```
 
-# Login to Azure
-az login
+Set the project resource group:
 
-# Set correct subscription
-az account set --subscription "7d939770-deef-433d-9283-5bd5eb79aeaf"
+```bash
+RESOURCE_GROUP="rg-mydevsecops"
+```
 
-# Initialize Terraform
-terraform init
+Review resources within the group:
 
-# Review what will be destroyed
+```bash
+az resource list \
+  --resource-group "$RESOURCE_GROUP" \
+  --output table
+```
+
+Confirm that the resource group contains only resources intended for removal.
+
+## Phase 2: Azure DevOps Cleanup
+
+### Disable Pipeline Execution
+
+Within Azure DevOps:
+
+1. Identify the project pipeline.
+2. Disable automatic pipeline execution.
+3. Cancel or allow active builds to complete as appropriate.
+4. Confirm that no scheduled or queued executions remain.
+
+### Review Service Connections
+
+Navigate to Project Settings and Service Connections.
+
+- Identify service connections created specifically for the lab.
+- Review dependencies before removing them.
+- Remove unused project-specific service connections.
+- Review associated Microsoft Entra identities and role assignments.
+
+Deleting a service connection does not necessarily remove all associated identity resources or permissions.
+
+### Remove the Self-Hosted Agent
+
+If the agent is no longer required:
+
+1. Stop the agent using the appropriate service or process management commands.
+2. Remove the agent registration using the Azure DevOps agent configuration utility.
+3. Verify that the agent has been removed from its agent pool.
+4. Remove local agent files only after confirming they are no longer required.
+
+Do not remove agents or agent pools shared with other projects.
+
+## Phase 3: Azure Infrastructure Cleanup
+
+### Preferred Method: Terraform
+
+Terraform should be the preferred cleanup method for infrastructure originally managed through Terraform.
+
+Navigate to the repository infrastructure directory:
+
+```bash
+cd infrastructure/
+```
+
+Confirm the Terraform workspace:
+
+```bash
+terraform workspace show
+```
+
+Review resources recorded in Terraform state:
+
+```bash
+terraform state list
+```
+
+Generate a destruction plan:
+
+```bash
 terraform plan -destroy
+```
 
-# Destroy all resources
+Review the plan carefully and confirm that only intended resources will be removed.
+
+Execute the destruction:
+
+```bash
 terraform destroy
-
-# Confirm destruction when prompted
-# Type 'yes' to confirm
 ```
 
-### Method 2: Manual Azure CLI Cleanup
+Review the confirmation prompt before proceeding.
 
-#### Stop AKS Cluster (Immediate Cost Savings)
+After execution, verify the remaining Terraform state:
+
 ```bash
-# Stop AKS cluster to halt compute costs
-az aks stop --resource-group rg-mydevsecops --name mydevsecops-aks
-
-# Verify cluster is stopped
-az aks show --resource-group rg-mydevsecops --name mydevsecops-aks --query "powerState"
+terraform state list
 ```
 
-#### Delete AKS Cluster
-```bash
-# Delete the AKS cluster (highest cost item)
-az aks delete --resource-group rg-mydevsecops --name mydevsecops-aks --yes --no-wait
+If Terraform reports errors, investigate the remaining resources before removing or modifying state files.
 
-# Monitor deletion progress
-az aks show --resource-group rg-mydevsecops --name mydevsecops-aks
+### Alternative Method: Azure CLI
+
+Manual cleanup may be necessary when Terraform cannot complete resource removal.
+
+Manual deletion can create differences between Terraform state and actual Azure resources. Review and reconcile those differences before attempting subsequent Terraform operations.
+
+#### Azure Kubernetes Service
+
+List project AKS clusters:
+
+```bash
+az aks list \
+  --resource-group "$RESOURCE_GROUP" \
+  --output table
 ```
 
-#### Delete Container Registries
-```bash
-# List all ACRs in resource group
-az acr list --resource-group rg-mydevsecops --output table
+Delete the identified lab cluster:
 
-# Delete ACRs
-az acr delete --name mydevsecopsacr --resource-group rg-mydevsecops --yes
-az acr delete --name mydevsecopsacrzchcr26 --resource-group rg-mydevsecops --yes
+```bash
+az aks delete \
+  --resource-group "$RESOURCE_GROUP" \
+  --name "<aks-cluster-name>"
 ```
 
-#### Delete Storage Accounts
-```bash
-# List storage accounts
-az storage account list --resource-group rg-mydevsecops --output table
+Verify that the cluster and associated resources have been removed.
 
-# Delete storage accounts
-az storage account delete --name <storage-account-name> --resource-group rg-mydevsecops --yes
+Stopping an AKS cluster may reduce compute charges, but it does not necessarily eliminate all associated costs.
+
+#### Azure Container Registry
+
+List project registries:
+
+```bash
+az acr list \
+  --resource-group "$RESOURCE_GROUP" \
+  --output table
 ```
 
-#### Delete Virtual Networks and Networking
+Delete the identified lab registry:
+
 ```bash
-# List virtual networks
-az network vnet list --resource-group rg-mydevsecops --output table
-
-# Delete virtual networks (this will delete associated subnets)
-az network vnet delete --name mydevsecops-vnet --resource-group rg-mydevsecops
-
-# Delete any remaining network security groups
-az network nsg list --resource-group rg-mydevsecops --output table
-az network nsg delete --name mydevsecops-nsg --resource-group rg-mydevsecops
+az acr delete \
+  --resource-group "$RESOURCE_GROUP" \
+  --name "<registry-name>"
 ```
 
-#### Delete Public IPs and Load Balancers
+Confirm that any required container images have been preserved before deletion.
+
+#### Azure Key Vault
+
+List project Key Vault resources:
+
 ```bash
-# List public IPs
-az network public-ip list --resource-group rg-mydevsecops --output table
-
-# Delete public IPs
-az network public-ip delete --name <public-ip-name> --resource-group rg-mydevsecops
-
-# List load balancers
-az network lb list --resource-group rg-mydevsecops --output table
-
-# Delete load balancers
-az network lb delete --name <load-balancer-name> --resource-group rg-mydevsecops
+az keyvault list \
+  --resource-group "$RESOURCE_GROUP" \
+  --output table
 ```
 
-#### Final Resource Group Deletion
+Review Key Vault retention, soft-delete, and purge-protection settings before removal.
+
+A deleted Key Vault may remain recoverable during its configured retention period. Purge protection prevents permanent deletion before that period expires.
+
+Do not attempt to bypass configured retention or purge-protection controls.
+
+#### Networking and Supporting Resources
+
+Review remaining project resources:
+
 ```bash
-# List all remaining resources
-az resource list --resource-group rg-mydevsecops --output table
-
-# Delete the entire resource group (removes all remaining resources)
-az group delete --name rg-mydevsecops --yes --no-wait
-
-# Verify deletion
-az group show --name rg-mydevsecops
+az resource list \
+  --resource-group "$RESOURCE_GROUP" \
+  --output table
 ```
 
-### Method 3: Azure Portal Cleanup
-1. **Go to Azure Portal** (https://portal.azure.com)
-2. **Navigate to Resource Groups**
-3. **Find `rg-mydevsecops`**
-4. **Click Delete resource group**
-5. **Type the resource group name to confirm**
-6. **Click Delete**
+Potential supporting resources include:
 
----
+- Virtual networks and subnets.
+- Network security groups.
+- Public IP addresses.
+- Load balancers.
+- Managed disks.
+- Log Analytics workspaces.
+- Managed identities.
 
-## 💻 Phase 3: Local Environment Cleanup
+Confirm ownership and dependencies before deleting individual resources.
 
-### Docker Cleanup
+### Resource Group Deletion
+
+If the resource group is dedicated exclusively to this lab, deleting the group may be an appropriate alternative to individual resource deletion.
+
+First review its contents:
+
 ```bash
-# Remove project-related Docker images
-docker images | grep devsecops
-docker rmi $(docker images | grep devsecops | awk '{print $3}')
+az resource list \
+  --resource-group "$RESOURCE_GROUP" \
+  --output table
+```
 
-# Remove all unused Docker resources
-docker system prune -a --volumes
+Delete the resource group only after confirming that all contained resources are intended for removal:
 
-# Confirm cleanup
-docker images
+```bash
+az group delete --name "$RESOURCE_GROUP"
+```
+
+Verify deletion:
+
+```bash
+az group exists --name "$RESOURCE_GROUP"
+```
+
+An expected result following successful deletion is:
+
+```text
+false
+```
+
+Review any associated AKS-managed resource groups and resources outside the primary project resource group.
+
+## Phase 4: Identity and Credential Cleanup
+
+Review identities and credentials created specifically for the lab.
+
+Potential cleanup activities include:
+
+- Removing unused Azure role assignments.
+- Removing unused service principals or application registrations.
+- Revoking project-specific personal access tokens.
+- Removing unused service connections.
+- Removing stored registry credentials.
+
+Before deleting an identity, confirm that it is not used by another application, service, or environment.
+
+Log out of the project container registry when appropriate:
+
+```bash
+docker logout "<registry-name>.azurecr.io"
+```
+
+If Azure CLI authentication is no longer required:
+
+```bash
+az logout
+```
+
+These commands may affect the current local authentication session.
+
+## Phase 5: Local Environment Cleanup
+
+### Docker Images and Containers
+
+Review existing containers and images:
+
+```bash
 docker ps -a
+docker images
 ```
 
-### Local File Cleanup
+Stop a project-specific container:
+
 ```bash
-# Navigate to project directory
-cd /mnt/c/Users/k_omo/Documents/GitHub_New/
-
-# Optional: Remove local project files
-# rm -rf Azure-DevSecOps-Pipeline
-
-# Or keep for reference and remove sensitive files
-cd Azure-DevSecOps-Pipeline
-rm -f infrastructure/terraform.tfstate*
-rm -f infrastructure/.terraform.lock.hcl
-rm -rf infrastructure/.terraform/
+docker stop "<container-id>"
 ```
 
-### WSL and Tool Cleanup
+Remove the identified container:
+
 ```bash
-# Remove installed security tools (optional)
-sudo apt remove trivy -y
-rm -f gitleaks
-rm -f gitleaks.tar.gz
-
-# Clean package cache
-sudo apt autoremove -y
-sudo apt autoclean
+docker rm "<container-id>"
 ```
 
----
+Remove a project-specific image:
 
-## 🔍 Phase 4: Verification and Monitoring
-
-### Verify Azure Resource Deletion
 ```bash
-# Check that resource group is deleted
-az group list --output table | grep mydevsecops
-
-# Check for any remaining resources
-az resource list --output table | grep mydevsecops
-
-# Check billing
-az consumption usage list --output table
+docker rmi "<image-name>:<tag>"
 ```
+
+Avoid unrestricted Docker pruning commands on systems used for multiple projects.
+
+Docker volumes may contain persistent application data and should not be removed without reviewing their contents and ownership.
+
+### Terraform Working Files
+
+After confirming that infrastructure destruction is complete:
+
+- Preserve Terraform configuration files.
+- Preserve `.terraform.lock.hcl` for dependency reproducibility.
+- Protect any retained Terraform state and backup files.
+- Remove obsolete local plan files securely.
+- Remove the local `.terraform/` working directory if no longer required.
+
+Terraform state may contain sensitive information even when outputs are marked as sensitive.
+
+Do not commit Terraform state or plan files to a public repository.
+
+### Security Tools
+
+Trivy, Gitleaks, Terraform, Docker, and Azure CLI may be useful for other projects.
+
+Uninstall these tools only if they are no longer required.
+
+## Phase 6: Verification and Cost Monitoring
+
+### Verify Azure Resource Removal
+
+```bash
+az group exists --name "$RESOURCE_GROUP"
+```
+
+Review remaining resources:
+
+```bash
+az resource list --output table
+```
+
+Confirm that no unintended project-related resources remain.
+
+Pay particular attention to:
+
+- AKS-managed resource groups.
+- Managed disks.
+- Public IP addresses.
+- Container registries.
+- Log Analytics workspaces.
+- Resources provisioned outside the primary resource group.
 
 ### Verify Azure DevOps Cleanup
-1. **Check Pipelines**: Ensure no active builds
-2. **Check Service Connections**: Verify all connections removed
-3. **Check Agent Pools**: Confirm agent is offline/removed
 
-### Monitor Costs
-```bash
-# Check Azure billing
-az billing invoice list --output table
+Confirm that:
 
-# Monitor usage
-az consumption usage list --start-date 2025-07-18 --end-date 2025-07-19
-```
+- Project pipeline execution has stopped.
+- Unused service connections have been removed.
+- Unused self-hosted agents have been removed.
+- Project-specific credentials have been revoked.
 
----
+### Review Azure Costs
 
-## 📋 Cleanup Checklist
+Use Azure Cost Management and Billing to review project-related charges.
 
-### Azure Resources
-- [ ] AKS cluster stopped and deleted
-- [ ] Container registries deleted
-- [ ] Storage accounts removed
-- [ ] Virtual networks deleted
-- [ ] Public IPs and load balancers removed
-- [ ] Resource group deleted
-- [ ] No remaining billable resources
+Billing information may not update immediately after resource deletion.
+
+Resource removal should be verified independently of billing reports.
+
+No specific cost savings are claimed because actual charges depend on resource configuration, usage, region, and pricing.
+
+## Teardown Checklist
+
+### Azure Infrastructure
+
+- [ ] Correct subscription verified.
+- [ ] Project resource ownership confirmed.
+- [ ] Terraform destruction plan reviewed.
+- [ ] Project infrastructure removed.
+- [ ] Associated AKS-managed resources reviewed.
+- [ ] Remaining project-related resources investigated.
+- [ ] Key Vault retention requirements reviewed.
 
 ### Azure DevOps
-- [ ] Pipeline builds stopped
-- [ ] Service connections removed
-- [ ] Self-hosted agent stopped and removed
-- [ ] Project deleted (if desired)
+
+- [ ] Pipeline execution disabled.
+- [ ] Active or queued builds reviewed.
+- [ ] Unused service connections removed.
+- [ ] Unused self-hosted agents removed.
+
+### Identity and Access Management
+
+- [ ] Unused role assignments reviewed.
+- [ ] Project-specific identities reviewed.
+- [ ] Unused personal access tokens revoked.
+- [ ] Stored registry credentials removed where appropriate.
 
 ### Local Environment
-- [ ] Docker images cleaned up
-- [ ] Terraform state files removed
-- [ ] Local project files backed up or removed
-- [ ] Security tools uninstalled (optional)
 
-### Verification
-- [ ] Azure portal shows no resources in subscription
-- [ ] No unexpected charges in billing
-- [ ] Azure DevOps shows no active services
-- [ ] Local disk space reclaimed
+- [ ] Project-specific containers and images reviewed.
+- [ ] Required project files preserved.
+- [ ] Terraform state protected.
+- [ ] Terraform dependency lock file preserved.
+- [ ] Unused local artifacts removed.
 
----
+### Final Verification
 
-## 🚨 Troubleshooting Common Issues
+- [ ] Project-related cloud resources reviewed.
+- [ ] Azure Cost Management reviewed.
+- [ ] No unintended resource deletions identified.
+- [ ] Project documentation retained.
 
-### Resource Deletion Failures
-```bash
-# Force delete stuck resources
-az resource delete --ids <resource-id> --force
+## Troubleshooting
 
-# Skip resource locks
-az lock list --resource-group rg-mydevsecops
-az lock delete --name <lock-name> --resource-group rg-mydevsecops
-```
+If resource deletion fails:
 
-### Service Principal Cleanup
-```bash
-# List service principals created
-az ad sp list --display-name "azure-devsecops-pipeline-sp" --output table
+- Review the Azure error message.
+- Check resource dependencies.
+- Review resource locks and applicable policies.
+- Confirm that the current identity has appropriate permissions.
+- Review Terraform state consistency.
+- Investigate service-specific deletion and retention requirements.
 
-# Delete service principals
-az ad sp delete --id <service-principal-id>
-```
+Resource locks and security policies should not be removed without understanding their purpose and obtaining appropriate authorization.
 
-### Persistent Storage Issues
-```bash
-# Force delete storage accounts
-az storage account delete --name <storage-name> --resource-group rg-mydevsecops --yes --force
-```
+## Project Documentation
 
----
+- [Project Overview](README.md)
+- [Lessons Learned](LessonsLearned.md)
+- [Technology Overview](technology.md)
+- [Linux Commands Reference](LinuxCommands.md)
 
-## 💡 Post-Teardown Recommendations
+## References
 
-### Cost Monitoring
-- Set up Azure cost alerts for your subscription
-- Review Azure Advisor recommendations
-- Enable Azure Cost Management for future projects
+- [Terraform Destroy](https://developer.hashicorp.com/terraform/cli/commands/destroy)
+- [Azure Resource Group Management](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/manage-resource-groups-cli)
+- [Azure Cost Management](https://learn.microsoft.com/en-us/azure/cost-management-billing/)
+- [Azure Key Vault Soft Delete](https://learn.microsoft.com/en-us/azure/key-vault/general/soft-delete-overview)
 
-### Knowledge Retention
-- Save project documentation and lessons learned
-- Export pipeline YAML for future reference
-- Document any custom configurations or scripts
+## Scope and Limitations
 
-### Security Cleanup
-- Revoke any personal access tokens created
-- Remove stored credentials from local environment
-- Update any shared service accounts or keys
+This guide documents recommended cleanup procedures for the personal Azure DevSecOps lab. It does not represent a validated enterprise decommissioning process or confirmation that every listed cleanup procedure was executed.
 
----
-
-## ⚠️ Final Warning
-
-**Double-check your subscription** before running teardown commands. Ensure you're targeting the correct:
-- Subscription ID: `7d939770-deef-433d-9283-5bd5eb79aeaf`
-- Resource Group: `rg-mydevsecops`
-- Azure DevOps Organization: `komodt`
-
-**This teardown is irreversible. All data and configurations will be permanently lost.**
-
----
-
-*Estimated teardown time: 15-30 minutes*  
-*Estimated cost savings: $50-200/month depending on resource usage*
+Review current service requirements and environment-specific dependencies before executing destructive commands.
