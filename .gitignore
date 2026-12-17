@@ -1,3 +1,4 @@
+
 # Eclipse workspace
 .metadata/
 .recommenders/
@@ -22,7 +23,61 @@ node_modules/
 *.exe
 *.msi
 
-# Terraform state
-*.tfstate
-*.tfstate.backup
+# Terraform working directories
 .terraform/
+
+# Terraform state and backup files
+*.tfstate
+*.tfstate.*
+
+# Terraform plan files
+*.tfplan
+tfplan
+plan.out
+
+# Terraform crash logs
+crash.log
+crash.*.log
+
+# Local Terraform variable files
+*.auto.tfvars
+*.auto.tfvars.json
+*.local.tfvars
+*.local.tfvars.json
+
+# Terraform override files
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Kubernetes credentials
+.kube/
+kubeconfig
+kubeconfig.yaml
+
+# Azure CLI local configuration
+.azure/
+
+# Security scanning artifacts
+trivy-results.*
+gitleaks-results.*
+tfsec-results.*
+checkov-results.*
+gitleaks
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Terraform dependency lock file
+!.terraform.lock.hcl
