@@ -1,0 +1,7 @@
+# Exclude everything by default
+**
+
+# Allow only required application and build files
+!index.html
+!Dockerfile
+!.dockerignore
