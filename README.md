@@ -65,7 +65,6 @@ These controls support broader security objectives but do not independently esta
 | Trivy | Container vulnerability scanning |
 | Gitleaks | Repository secret detection |
 | Azure Container Registry | Container image storage |
-| Azure Kubernetes Service | Intended container deployment platform |
 | Windows Subsystem for Linux | Self-hosted pipeline agent environment |
 
 ## Architecture and Pipeline Workflow
