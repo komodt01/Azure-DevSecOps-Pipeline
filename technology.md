@@ -1,236 +1,389 @@
-# Technology Overview - DevSecOps Pipeline
+# Technology Overview - Azure DevSecOps Pipeline
 
-## 🏗️ Architecture Components
+## Project Context
+
+This document describes the technologies, architectural components, and security considerations associated with the Azure DevSecOps Pipeline proof of concept.
+
+The project was developed in a personal lab environment. This document distinguishes between capabilities configured in the current pipeline, infrastructure defined through Terraform, and potential future enhancements.
+
+## Architecture Components
 
 ### Azure DevOps
-**What it is**: Microsoft's cloud-based DevOps platform providing CI/CD pipeline capabilities
-**How it works**: 
-- Orchestrates the entire pipeline execution
-- Manages source code, work items, and releases
-- Provides hosted and self-hosted build agents
-- Integrates with Azure services through service connections
 
-**Key Features Used**:
-- YAML-based pipeline definitions
-- Service connections for secure Azure authentication
-- Artifact management and reporting
-- Self-hosted agent pools
+Azure DevOps provides tools for source control, software development lifecycle management, and CI/CD automation.
+
+**Project Implementation:**
+
+- YAML-based pipeline configuration.
+- Automated pipeline triggers for the main branch.
+- Self-hosted pipeline agent.
+- Azure service connection authentication.
+- Container image building and security scanning.
+- Container image publishing to Azure Container Registry.
+
+**Security Considerations:**
+
+- Least-privilege service connections.
+- Workload identity federation where supported.
+- Branch protection and approval policies.
+- Isolation and hardening of build agents.
+- Protection of pipeline variables and credentials.
 
 ### Azure Container Registry (ACR)
-**What it is**: Private Docker container registry service in Azure
-**How it works**:
-- Stores Docker images with geo-replication
-- Integrates with Azure security services
-- Provides vulnerability scanning capabilities
-- Supports Helm charts and OCI artifacts
 
-**Integration Points**:
-- Pipeline pushes built images to ACR
-- Images are scanned for vulnerabilities before deployment
-- AKS pulls images from ACR during deployment
+Azure Container Registry provides a managed service for storing and distributing container images and other OCI artifacts.
+
+**Project Implementation:**
+
+- Terraform configuration defining an Azure Container Registry.
+- Pipeline authentication to ACR using Azure CLI.
+- Container image tagging and publishing.
+- Build-specific and latest image tags.
+
+**Security Considerations:**
+
+- Disable administrator credentials when not required.
+- Use appropriately scoped identity-based authentication.
+- Restrict network access according to application requirements.
+- Implement vulnerability assessment and image verification.
+- Establish image retention and lifecycle policies.
+
+The Terraform configuration currently allows public network access. Network restrictions remain an area for further security hardening.
 
 ### Azure Kubernetes Service (AKS)
-**What it is**: Managed Kubernetes cluster service in Azure
-**How it works**:
-- Provides orchestrated container deployment platform
-- Automatically manages cluster infrastructure
-- Integrates with Azure monitoring and security services
-- Supports advanced networking and security policies
 
-**Deployment Features**:
-- Blue-green deployments for zero downtime
-- Horizontal pod autoscaling
-- Network policies for micro-segmentation
-- Integration with Azure AD for RBAC
+Azure Kubernetes Service provides a managed Kubernetes control plane for orchestrating containerized workloads.
+
+**Infrastructure Defined in Terraform:**
+
+- Private AKS cluster.
+- System and application node pools.
+- Node pool autoscaling.
+- User-assigned managed identity.
+- Microsoft Entra ID and Azure RBAC integration.
+- Azure networking and network policy configuration.
+- Log Analytics integration.
+- Key Vault Secrets Provider configuration.
+- Microsoft Defender integration.
+
+These capabilities are defined in the infrastructure configuration. Their presence in Terraform does not independently establish successful provisioning or operational validation.
+
+**Current Limitation:**
+
+The Azure DevOps pipeline publishes container images to ACR but does not contain an automated AKS deployment stage.
+
+**Future Enhancements:**
+
+- Automated Kubernetes application deployment.
+- Deployment health checks.
+- Progressive deployment strategies.
+- Workload identity integration.
+- Kubernetes admission control.
+- Image signature verification.
+- Workload-level network segmentation.
 
 ### Infrastructure as Code (Terraform)
-**What it is**: Infrastructure provisioning tool using declarative configuration
-**How it works**:
-- Defines infrastructure in code using HCL syntax
-- Maintains state of deployed resources
-- Provides plan/apply workflow for changes
-- Supports multiple cloud providers
 
-**Components Managed**:
-```hcl
-resource "azurerm_resource_group" "main" {
-  name     = "rg-mydevsecops"
-  location = "East US"
-}
+Terraform provides declarative infrastructure provisioning using HashiCorp Configuration Language (HCL).
 
-resource "azurerm_container_registry" "acr" {
-  name                = "mydevsecopsacr"
-  resource_group_name = azurerm_resource_group.main.name
-  location           = azurerm_resource_group.main.location
-  sku                = "Premium"
-  admin_enabled      = true
-}
-```
+**Infrastructure Defined in the Repository:**
 
-## 🛡️ Security Scanning Technologies
+- Azure resource group.
+- Azure Container Registry.
+- Azure Kubernetes Service.
+- Virtual network and subnet.
+- Network security group.
+- User-assigned managed identity.
+- Azure role assignment.
+- Azure Key Vault.
+- Log Analytics workspace.
 
-### TFSec (Terraform Security Scanner)
-**What it is**: Static analysis tool for Terraform code security
-**How it works**:
-- Parses Terraform files and detects security issues
-- Uses pre-defined rules for common misconfigurations
-- Generates reports in multiple formats (JSON, SARIF, JUnit)
-- Integrates with CI/CD pipelines for automated scanning
+**Security Considerations:**
 
-**Example Detection**:
+- Review infrastructure changes before applying them.
+- Protect Terraform state and plan files.
+- Maintain provider dependency versions.
+- Restrict network exposure.
+- Validate identity permissions.
+- Separate reusable configuration from environment-specific values.
+- Integrate automated infrastructure security scanning.
+
+The current configuration uses local Terraform state unless a remote backend is separately configured.
+
+## Security Scanning Technologies
+
+### Trivy
+
+Trivy provides vulnerability scanning for container images, filesystems, and other supported targets.
+
+**Project Implementation:**
+
+The current pipeline installs Trivy and scans the generated container image using:
+
 ```bash
-# Scans for unencrypted storage accounts
-tfsec --format sarif --out tfsec-results.sarif infrastructure/
+trivy image --format table IMAGE_NAME:TAG
 ```
 
-### GitLeaks (Secret Detection)
-**What it is**: Tool for detecting hardcoded secrets in git repositories
-**How it works**:
-- Scans git history and current files for patterns
-- Uses regex patterns and entropy analysis
-- Detects API keys, passwords, tokens, and certificates
-- Provides detailed reporting with line-level precision
+**Security Value:**
 
-**Detection Capabilities**:
-- AWS access keys and secrets
-- Database connection strings
-- API tokens and passwords
-- Private keys and certificates
+- Identifies known vulnerabilities in supported operating system packages and application dependencies.
+- Provides vulnerability severity information.
+- Supports investigation and remediation prioritization.
 
-### Trivy (Container Vulnerability Scanner)
-**What it is**: Comprehensive vulnerability scanner for containers and filesystems
-**How it works**:
-- Downloads vulnerability databases
-- Scans OS packages and application dependencies
-- Detects misconfigurations in container images
-- Supports multiple output formats and severity filtering
+**Current Limitation:**
 
-**Scanning Process**:
+The pipeline does not configure an explicit vulnerability severity threshold or a nonzero exit code based on detected vulnerabilities.
+
+**Future Enhancement:**
+
+An example of a risk-based enforcement configuration is:
+
 ```bash
-# Scan container image for vulnerabilities
-trivy image --format sarif --output trivy-results.sarif myapp:latest
+trivy image --severity HIGH,CRITICAL --exit-code 1 IMAGE_NAME:TAG
 ```
 
-## 🔄 Pipeline Workflow
+This example is not currently implemented in the pipeline. Production thresholds should reflect documented organizational security policies and approved exceptions.
 
-### 1. Trigger Phase
+### Gitleaks
+
+Gitleaks identifies potentially exposed secrets in source code and Git repositories using detection rules and pattern analysis.
+
+**Project Implementation:**
+
+The pipeline installs Gitleaks and executes a repository scan.
+
+**Detection Capabilities:**
+
+- API keys.
+- Access tokens.
+- Passwords.
+- Private keys.
+- Other supported credential patterns.
+
+**Current Limitation:**
+
+The existing pipeline uses shell error handling that allows execution to continue after a nonzero Gitleaks exit status.
+
+This configuration demonstrates secret detection but does not establish an enforced security gate.
+
+**Future Enhancements:**
+
+- Enforce pipeline failure when prohibited secrets are detected.
+- Distinguish scanner execution errors from security findings.
+- Redact sensitive values from scan output.
+- Establish an approved false-positive management process.
+- Define credential revocation and rotation procedures for confirmed exposures.
+
+### Terraform Security Scanning
+
+Tools such as Checkov and TFSec can identify potential security misconfigurations within infrastructure-as-code definitions.
+
+**Potential Security Checks:**
+
+- Public network exposure.
+- Excessive identity permissions.
+- Missing encryption settings.
+- Insecure storage configurations.
+- Logging and monitoring configuration gaps.
+
+An illustrative Checkov command is:
+
+```bash
+checkov -d infrastructure/
+```
+
+**Implementation Status:**
+
+Automated Terraform security scanning is a proposed enhancement and is not configured in the current Azure DevOps pipeline.
+
+## Current Pipeline Workflow
+
+The current pipeline definition is available in [azure-pipelines.yml](pipelines/azure-pipelines.yml).
+
+### 1. Pipeline Trigger
+
 ```yaml
 trigger:
 - main
 ```
-- Git push to main branch initiates pipeline
-- Manual triggers available through Azure DevOps UI
-- Scheduled triggers possible for regular security scans
+
+Changes to the main branch trigger pipeline execution.
 
 ### 2. Build Agent Selection
+
 ```yaml
-pool: Default  # Self-hosted agent
-```
-- Pipeline runs on self-hosted Windows agent with WSL
-- Agent provides Docker capabilities and security tools
-- Bypasses Microsoft-hosted agent limitations
-
-### 3. Security Scanning Stage
-```yaml
-- stage: BuildAndScan
-  jobs:
-  - job: BuildContainer
-    steps:
-    - checkout: self
-    - script: |
-        # Security scanning implementation
+pool: Default
 ```
 
-**Execution Flow**:
-1. **Checkout**: Repository cloning with full history
-2. **Infrastructure Scan**: TFSec analyzes Terraform files
-3. **Secret Detection**: GitLeaks scans for exposed credentials
-4. **Container Build**: Docker image creation with optimized layers
-5. **Vulnerability Scan**: Trivy analyzes container for CVEs
-6. **Report Generation**: SARIF output for security dashboards
+The pipeline uses the Default agent pool. The documented lab configuration uses a self-hosted agent running in a WSL environment.
 
-### 4. Artifact Management
-```yaml
-- task: PublishTestResults@2
-  inputs:
-    testResultsFormat: 'VSTest'
-    testResultsFiles: '**/*-results.sarif'
-```
-- Security scan results stored as pipeline artifacts
-- Reports accessible through Azure DevOps interface
-- Integration with external security tools via APIs
+### 3. Repository Checkout
 
-## 🔧 Self-Hosted Agent Architecture
+The pipeline checks out the repository with full Git history.
 
-### Windows Host with WSL
-**Configuration**:
-- Windows 11 with WSL2 Ubuntu distribution
-- Docker Desktop with WSL integration
-- Azure CLI and security tools installed
+### 4. Dockerfile Generation
 
-**Benefits**:
-- No parallelism limitations
-- Full control over agent environment
-- Persistent tool installations
-- Custom security tool configurations
+The pipeline generates a sample Dockerfile using an NGINX Alpine base image.
 
-### Agent Installation Process
-```bash
-# Download and configure Azure DevOps agent
-mkdir c:\azagent
-cd c:\azagent
-# Extract agent package
-.\config.cmd
-# Configure with PAT token
-.\run.cmd
-```
+The existing build configuration copies repository contents into the container image. Restricting the build context and explicitly selecting application files are identified security improvements.
 
-## 🌐 Service Connection Architecture
+### 5. Azure Container Registry Authentication
 
-### Azure Resource Manager Connection
-- Uses workload identity federation for secure authentication
-- Provides subscription-level access for resource management
-- Eliminates need for long-lived service principal secrets
+An Azure CLI pipeline task uses a configured Azure Resource Manager service connection to authenticate to ACR.
 
-### Container Registry Connection
-- Admin-enabled authentication for image push/pull operations
-- Integrated with Azure RBAC for access control
-- Supports geo-replication and cross-region access
+### 6. Container Image Build
 
-### Kubernetes Connection
-- Service account-based authentication to AKS cluster
-- Namespace-level permissions for deployment operations
-- Integration with Azure AD for developer access
+Docker builds the sample container image using the generated Dockerfile.
 
-## 📊 Monitoring and Observability
+### 7. Container Vulnerability Scanning
 
-### Pipeline Metrics
-- Build success/failure rates
-- Security scan results and trends
-- Deployment frequency and lead time
-- Mean time to recovery (MTTR)
+Trivy scans the generated container image and produces console output.
 
-### Security Dashboards
-- Vulnerability trends over time
-- Secret detection alerts
-- Compliance status reporting
-- Risk assessment scoring
+### 8. Secret Detection
 
-### Integration Points
-- Azure Monitor for infrastructure metrics
-- Log Analytics for centralized logging
-- Application Insights for application performance
-- Security Center for unified security management
+Gitleaks scans the repository for potentially exposed credentials.
 
-## 🔄 Continuous Improvement
+### 9. Container Image Publishing
 
-### Feedback Loops
-- Security scan results inform development practices
-- Pipeline metrics drive optimization efforts
-- User feedback improves tool selection and configuration
+The pipeline tags the container image and publishes it to Azure Container Registry.
 
-### Automation Enhancements
-- Automated dependency updates
-- Self-healing pipeline configurations
-- Dynamic security policy enforcement
-- Intelligent test selection based on code changes
+Automated AKS deployment, image signing, structured security report publishing, and risk-based security gates are not implemented in the current pipeline.
+
+## Self-Hosted Agent Architecture
+
+### Windows Subsystem for Linux
+
+The lab uses a self-hosted pipeline agent in a Windows and WSL environment.
+
+**Technical Considerations:**
+
+- Docker daemon availability.
+- Azure CLI installation.
+- Security scanning tool dependencies.
+- Network connectivity to Azure services.
+- Agent registration and authentication.
+
+**Security Considerations:**
+
+- Restrict access to the agent.
+- Protect registration credentials.
+- Maintain operating system and software patches.
+- Limit access to the Docker daemon.
+- Avoid exposing sensitive host files to pipeline workloads.
+- Consider isolated or ephemeral build agents for production environments.
+
+Self-hosted agents can address hosted-agent availability constraints but introduce additional maintenance, security, and operational responsibilities.
+
+## Identity and Service Connection Architecture
+
+### Azure Resource Manager Service Connection
+
+The pipeline references an Azure Resource Manager service connection for Azure CLI authentication.
+
+The service connection's authentication method and assigned permissions are managed outside the repository and cannot be independently verified from the pipeline YAML.
+
+**Recommended Architecture:**
+
+- Workload identity federation where supported.
+- Least-privilege resource permissions.
+- Appropriately scoped service connections.
+- Restricted pipeline authorization.
+- Periodic access reviews.
+
+### Container Registry Authentication
+
+The documented lab troubleshooting process included enabling ACR administrator access.
+
+The current Terraform configuration specifies that administrator access is disabled.
+
+This distinction reflects a lab troubleshooting workaround versus the intended infrastructure configuration.
+
+Production implementations should prefer appropriately scoped Microsoft Entra identities and registry permissions.
+
+### Kubernetes Identity
+
+The Terraform configuration defines a user-assigned managed identity for AKS and an ACR pull role assignment.
+
+The identity configuration requires further validation to ensure registry pull permissions are assigned to the appropriate kubelet identity.
+
+Automated Kubernetes deployment authentication is not configured in the current pipeline.
+
+## Monitoring and Observability
+
+### Current Configuration
+
+- Pipeline execution logs.
+- Trivy console output.
+- Gitleaks console output.
+- Terraform definitions for Log Analytics and AKS monitoring integration.
+
+### Potential Enhancements
+
+- Structured security scan reporting.
+- SARIF report generation and publication.
+- Centralized vulnerability findings management.
+- Security alerting and remediation tracking.
+- Pipeline performance monitoring.
+- Deployment success and failure tracking.
+- Security control effectiveness measurement.
+
+These enhancements represent potential monitoring capabilities rather than implemented dashboards or measured operational outcomes.
+
+## Implementation Status
+
+| Technology or Capability | Status |
+|---|---|
+| Azure DevOps pipeline | Configured |
+| Self-hosted agent | Documented lab configuration |
+| Docker image building | Configured |
+| Trivy vulnerability scanning | Configured |
+| Gitleaks secret detection | Configured |
+| ACR image publishing | Configured |
+| Terraform infrastructure | Defined in code |
+| Private AKS cluster | Defined in Terraform |
+| Key Vault integration | Defined in Terraform |
+| Log Analytics integration | Defined in Terraform |
+| Infrastructure security scanning | Future enhancement |
+| Enforced security gates | Future enhancement |
+| SARIF reporting | Future enhancement |
+| Automated AKS application deployment | Future enhancement |
+| Container image signing | Future enhancement |
+| Centralized security dashboards | Future enhancement |
+
+## Architecture Trade-offs
+
+| Architecture Area | Current Approach | Recommended Evolution |
+|---|---|---|
+| Build agents | Self-hosted WSL environment | Isolated and hardened agents |
+| Security scanning | Non-blocking scans | Risk-based enforcement |
+| Container build context | Repository contents | Explicitly scoped application files |
+| Registry networking | Public network access | Restricted access based on requirements |
+| Terraform state | Local state by default | Protected remote state |
+| Security reporting | Console output | Structured findings and evidence retention |
+| Application delivery | Container image publishing | Validated and controlled AKS deployment |
+
+## Supporting Documentation
+
+- [Project Overview](README.md)
+- [Lessons Learned](LessonsLearned.md)
+- [Linux Commands Reference](LinuxCommands.md)
+- [Pipeline Configuration](pipelines/azure-pipelines.yml)
+- [Terraform Infrastructure](infrastructure/main.tf)
+- [Resource Cleanup](teardown.md)
+
+## Technology References
+
+- [Azure DevOps](https://learn.microsoft.com/en-us/azure/devops/)
+- [Azure Container Registry](https://learn.microsoft.com/en-us/azure/container-registry/)
+- [Azure Kubernetes Service](https://learn.microsoft.com/en-us/azure/aks/)
+- [Terraform](https://developer.hashicorp.com/terraform/docs)
+- [Docker](https://docs.docker.com/)
+- [Trivy](https://trivy.dev/)
+- [Gitleaks](https://github.com/gitleaks/gitleaks)
+- [Checkov](https://www.checkov.io/)
+
+## Project Scope and Limitations
+
+This document describes technologies explored through a personal DevSecOps lab and associated infrastructure configuration.
+
+Configured capabilities are distinguished from proposed architectural enhancements. Infrastructure definitions do not independently establish successful deployment, operational validation, regulatory compliance, or production security effectiveness.
