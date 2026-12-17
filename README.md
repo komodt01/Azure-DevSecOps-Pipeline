@@ -1,154 +1,212 @@
 # Azure DevSecOps Pipeline
 
-A comprehensive DevSecOps pipeline implementation using Azure DevOps, featuring automated security scanning, container building, and deployment to Azure Kubernetes Service.
+## Project Overview
 
-## 🚀 Project Overview
+This proof of concept demonstrates the integration of automated security scanning into an Azure DevOps CI/CD pipeline. The project explores how security controls can be incorporated into the software development lifecycle to identify vulnerabilities and exposed secrets before applications are released.
 
-This project demonstrates enterprise-grade DevSecOps practices by integrating security scanning directly into the CI/CD pipeline. The solution automatically scans code for vulnerabilities, secrets, and misconfigurations before deploying to production environments.
+The implementation includes container image building, vulnerability scanning, secret detection, and publishing container images to Azure Container Registry (ACR).
 
-## 🏢 Business Use Cases
+The project was developed in a personal lab environment to explore DevSecOps architecture, security automation, infrastructure as code, and cloud deployment considerations.
+
+## Architecture Objectives
+
+- Integrate security earlier in the software development lifecycle.
+- Automate container vulnerability scanning and secret detection.
+- Explore infrastructure provisioning using Terraform.
+- Establish repeatable container build and publishing processes.
+- Evaluate authentication and access requirements between Azure DevOps and Azure resources.
+- Identify opportunities for implementing risk-based security enforcement.
+
+## Business Use Cases
+
+The following scenarios illustrate potential enterprise applications of the architectural patterns explored in this project. They do not represent actual customer implementations or measured production outcomes.
 
 ### 1. Enterprise Software Development
-- **Challenge**: Manual security reviews slow down releases and miss critical vulnerabilities
-- **Solution**: Automated security scanning in every commit reduces time-to-market while improving security posture
-- **Impact**: 75% reduction in security-related deployment delays, 90% fewer security incidents in production
 
-### 2. Financial Services Compliance
-- **Challenge**: Regulatory requirements demand comprehensive security validation and audit trails
-- **Solution**: Integrated security scanning with detailed reporting and artifact storage
-- **Impact**: Streamlined compliance audits, automated evidence collection, reduced audit preparation time by 60%
+- **Challenge:** Manual security reviews can introduce delays and inconsistent validation.
+- **Architectural Approach:** Integrate automated security scanning into CI/CD workflows.
+- **Potential Value:** Earlier vulnerability identification and more consistent security validation.
+
+### 2. Financial Services
+
+- **Challenge:** Organizations require security controls, traceability, and evidence to support regulatory obligations.
+- **Architectural Approach:** Integrate security scanning and pipeline execution records into the software delivery process.
+- **Potential Value:** Improved visibility into security findings and support for audit evidence collection.
 
 ### 3. Healthcare Data Protection
-- **Challenge**: HIPAA compliance requires strict security controls and monitoring
-- **Solution**: Secret detection prevents accidental exposure of PHI, vulnerability scanning ensures secure deployments
-- **Impact**: Zero data breach incidents, automated compliance validation, 50% reduction in security assessment overhead
+
+- **Challenge:** Applications processing sensitive healthcare information require appropriate security controls.
+- **Architectural Approach:** Incorporate secret detection and container vulnerability scanning into development workflows.
+- **Potential Value:** Reduced risk of introducing exposed credentials and known vulnerabilities.
+
+These controls support broader security objectives but do not independently establish HIPAA compliance.
 
 ### 4. E-commerce Platform Security
-- **Challenge**: High-frequency releases increase security risk exposure
-- **Solution**: Continuous security validation enables rapid, secure deployments
-- **Impact**: Maintained security standards while increasing deployment frequency by 300%
 
-### 5. Startup Rapid Development
-- **Challenge**: Limited security expertise while needing to build trust with enterprise customers
-- **Solution**: Automated security pipeline provides enterprise-grade security without dedicated security team
-- **Impact**: Accelerated enterprise sales cycles, reduced security engineering costs by 80%
+- **Challenge:** Frequent application releases can introduce security risks.
+- **Architectural Approach:** Incorporate repeatable security validation into automated build workflows.
+- **Potential Value:** More consistent security assessments across application releases.
 
-## 🎯 Business Benefits
+### 5. Organizations with Limited Security Resources
 
-### Cost Reduction
-- **Automated Security**: Reduces need for manual security reviews by 85%
-- **Early Detection**: Finding issues in development costs 10x less than production fixes
-- **Self-Hosted Agents**: Eliminates Azure DevOps parallelism licensing costs
+- **Challenge:** Smaller organizations may have limited resources for manual security assessments.
+- **Architectural Approach:** Integrate automated security tools into existing development processes.
+- **Potential Value:** Improved visibility into security findings and reduced reliance on repetitive manual checks.
 
-### Risk Mitigation
-- **Comprehensive Scanning**: Multi-layer security validation (code, containers, infrastructure)
-- **Continuous Monitoring**: Real-time security posture assessment
-- **Audit Trail**: Complete pipeline execution history for compliance
+## Technical Implementation
 
-### Competitive Advantage
-- **Faster Time-to-Market**: Automated workflows reduce release cycles from weeks to hours
-- **Customer Trust**: Demonstrable security practices improve enterprise customer confidence
-- **Scalability**: Pipeline scales with team growth without proportional security overhead
+| Component | Purpose |
+|---|---|
+| Azure DevOps | CI/CD pipeline orchestration |
+| Terraform | Infrastructure-as-code provisioning |
+| Docker | Container image building |
+| Trivy | Container vulnerability scanning |
+| Gitleaks | Repository secret detection |
+| Azure Container Registry | Container image storage |
+| Azure Kubernetes Service | Intended container deployment platform |
+| Windows Subsystem for Linux | Self-hosted pipeline agent environment |
 
-## 🛡️ Security Features
+## Architecture and Pipeline Workflow
 
-- **Infrastructure Security**: TFSec/Checkov scanning for Terraform misconfigurations
-- **Secret Detection**: GitLeaks scans for exposed API keys, passwords, and tokens
-- **Container Security**: Trivy vulnerability scanning for OS packages and dependencies
-- **Compliance Reporting**: SARIF format outputs for security dashboard integration
-- **Automated Remediation**: Blocks deployments with critical security findings
+The current pipeline configuration defines the following workflow:
 
-## 📋 Prerequisites
+1. A commit to the main branch triggers the Azure DevOps pipeline.
+2. The self-hosted agent checks out the repository.
+3. A sample Dockerfile is generated.
+4. The pipeline authenticates to Azure Container Registry.
+5. Docker builds the container image.
+6. Trivy scans the container image for vulnerabilities.
+7. Gitleaks scans the repository for exposed secrets.
+8. The container image is tagged and published to Azure Container Registry.
 
-- Azure subscription with Resource Group creation permissions
-- Azure DevOps organization
-- Windows machine with WSL enabled
-- Git client configured
-- Basic knowledge of Docker, Kubernetes, and Azure services
+## Security Controls and Implementation Status
 
-## 🏗️ Architecture
+| Security Capability | Status |
+|---|---|
+| Container vulnerability scanning | Configured |
+| Repository secret detection | Configured |
+| Azure service connection authentication | Configured |
+| Container registry publishing | Configured |
+| Infrastructure-as-code security scanning | Future enhancement |
+| Risk-based deployment blocking | Future enhancement |
+| SARIF security reporting | Future enhancement |
+| Container image signing | Future enhancement |
+| Automated AKS deployment | Future enhancement |
 
+## Security Architecture Considerations
+
+### Shift-Left Security
+
+Integrating security scanning into the development lifecycle provides an opportunity to identify vulnerabilities and exposed credentials before applications reach deployment environments.
+
+### Identity and Access Management
+
+Azure DevOps service connections provide authentication to Azure resources. Production implementations should use least-privilege access, appropriately scoped identities, and workload identity federation where supported.
+
+### Security Enforcement
+
+The current pipeline demonstrates security scanning in a non-blocking configuration. It does not enforce vulnerability severity thresholds or consistently prevent builds from continuing when security findings are detected.
+
+A production implementation should establish documented risk thresholds, enforce appropriate build failures, and provide an approved exception process.
+
+### Supply Chain Security
+
+Container scanning provides visibility into known vulnerabilities within container images. Additional controls, including image signing, trusted base images, dependency management, and software bills of materials (SBOMs), should be considered for production environments.
+
+### Auditability
+
+Pipeline execution logs and security scan output can support traceability. Centralized reporting, evidence retention, and security monitoring would require additional configuration.
+
+## Prerequisites
+
+- Azure subscription with appropriate resource provisioning permissions.
+- Azure DevOps organization.
+- Configured Azure DevOps service connection.
+- Self-hosted Linux or WSL pipeline agent.
+- Terraform.
+- Docker.
+- Git.
+- Azure CLI.
+
+## Getting Started
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/komodt01/Azure-DevSecOps-Pipeline.git
+cd Azure-DevSecOps-Pipeline
 ```
-┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
-│   Developer     │───▶│  Azure DevOps    │───▶│  Azure Cloud    │
-│   Workstation   │    │   Pipeline       │    │   Resources     │
-└─────────────────┘    └──────────────────┘    └─────────────────┘
-                              │
-                              ▼
-                       ┌──────────────────┐
-                       │ Security Scanning │
-                       │ • TFSec/Checkov  │
-                       │ • GitLeaks       │
-                       │ • Trivy          │
-                       └──────────────────┘
+
+### 2. Review and Provision Infrastructure
+
+Review the Terraform configuration, variables, permissions, and anticipated Azure costs before provisioning resources.
+
+```bash
+cd infrastructure
+terraform init
+terraform plan
+terraform apply
 ```
 
-## 🚀 Quick Start
+### 3. Configure Azure DevOps
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/your-org/Azure-DevSecOps-Pipeline.git
-   cd Azure-DevSecOps-Pipeline
-   ```
+- Configure the Azure service connection.
+- Configure the self-hosted pipeline agent.
+- Update pipeline variables to match the Azure environment.
+- Import the pipeline definition from `pipelines/azure-pipelines.yml`.
 
-2. **Setup Azure resources**
-   ```bash
-   cd infrastructure
-   terraform init
-   terraform plan
-   terraform apply
-   ```
+### 4. Execute and Review the Pipeline
 
-3. **Configure Azure DevOps**
-   - Create service connections for Azure RM, ACR, and AKS
-   - Setup self-hosted agent (optional)
-   - Import pipeline from `pipelines/azure-pipelines.yml`
+- Trigger the pipeline through a commit or manual execution.
+- Review the container build output.
+- Review Trivy and Gitleaks scan results.
+- Verify container image publishing to Azure Container Registry.
 
-4. **Run the pipeline**
-   - Trigger via commit to main branch or manual run
-   - Monitor security scan results
-   - Review generated artifacts and reports
+## Lessons Learned
 
-## 📊 Pipeline Stages
+The project provided practical exposure to:
 
-1. **Security Scanning** (7-8 minutes)
-   - Infrastructure security validation
-   - Secret detection
-   - Dependency vulnerability scanning
+- Azure DevOps service connection configuration.
+- Entra ID authentication and permission considerations.
+- Self-hosted pipeline agent configuration using WSL.
+- Azure Container Registry authentication.
+- YAML pipeline configuration and troubleshooting.
+- Docker service management.
+- Security scanning tool installation and integration.
+- Differences between security detection and security enforcement.
 
-2. **Build & Container Security** (5-6 minutes)
-   - Docker image building
-   - Container vulnerability scanning
-   - Image signing and storage
+Additional details are available in [Lessons Learned](LessonsLearned.md).
 
-3. **Deployment** (3-4 minutes)
-   - Kubernetes manifest generation
-   - Progressive deployment to AKS
-   - Health checks and validation
+## Future Enhancements
 
-## 🤝 Contributing
+- Implement Terraform security scanning using Checkov or TFSec.
+- Configure vulnerability severity thresholds and pipeline failure conditions.
+- Implement an approved security exception process.
+- Generate and retain structured security scan reports.
+- Integrate container image signing and verification.
+- Implement automated AKS deployment and deployment validation.
+- Replace lab-specific authentication configurations with least-privilege, production-oriented identity patterns.
+- Evaluate pipeline execution metrics and security control effectiveness through repeatable testing.
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/security-enhancement`)
-3. Commit your changes (`git commit -am 'Add new security scanner'`)
-4. Push to the branch (`git push origin feature/security-enhancement`)
-5. Create a Pull Request
+## Resource Cleanup
 
-## 📄 License
+Azure resources may incur costs while provisioned. Review the [Teardown Guide](teardown.md) after completing the lab to remove resources that are no longer required.
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙋‍♂️ Support
-
-For questions and support:
-- Create an issue in this repository
-- Review the [lessons-learned.md](lessons-learned.md) for common solutions
-- Check the [technology.md](technology.md) for detailed technical information
-
-## 📚 Additional Resources
+## Supporting Documentation
 
 - [Technology Overview](technology.md)
-- [Linux Commands Reference](linuxcommands.md)
-- [Lessons Learned](lessons-learned.md)
-- [Azure DevOps Documentation](https://docs.microsoft.com/en-us/azure/devops/)
-- [Kubernetes Security Best Practices](https://kubernetes.io/docs/concepts/security/)
+- [Linux Commands Reference](LinuxCommands.md)
+- [Lessons Learned](LessonsLearned.md)
+- [Teardown Guide](teardown.md)
+- [Azure DevOps Documentation](https://learn.microsoft.com/en-us/azure/devops/)
+- [Kubernetes Security Documentation](https://kubernetes.io/docs/concepts/security/)
+
+## Project Scope and Limitations
+
+This repository represents a personal technical lab and architectural proof of concept. It is intended to demonstrate DevSecOps concepts, security architecture considerations, and hands-on technical exploration.
+
+The project does not claim production deployment experience, measured reductions in security incidents, regulatory compliance certification, deployment-frequency improvements, or quantified operational cost savings.
+
+## License
+
+This project is licensed under the [MIT License](infrastructure/LICENSE).
